@@ -1,21 +1,33 @@
-# LocalStack
+# LocalStack on Debian 12 LXC (Docker)
+
+![Debian](https://img.shields.io/badge/Debian-12-A81D33?logo=debian&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Engine-2496ED?logo=docker&logoColor=white)
+![Proxmox](https://img.shields.io/badge/Proxmox-LXC-E57000?logo=proxmox&logoColor=white)
+![LocalStack](https://img.shields.io/badge/LocalStack-3.8-1D1D1D)
+![AWS CLI](https://img.shields.io/badge/AWS_CLI-v2-FF9900?logo=amazonwebservices&logoColor=white)
 
 Local AWS cloud emulator running on Proxmox. I use it to practice AWS services on my own hardware without paying a cent or needing an internet connection — perfect for cert prep.
+
+---
 
 ## Files
 
 ```
-localstack/
+LocalStack/
 ├── README.md            # this file — full setup walkthrough
 ├── config.yaml          # container settings (deploy.sh reads from this)
 └── deploy.sh            # automated deployment script (run on Proxmox host)
 ```
+
+---
 
 ## Why
 
 I'm studying for the AWS SAA-C03 exam and I wanted a way to actually use the services instead of just reading about them. LocalStack emulates a ton of AWS services locally — S3, Lambda, DynamoDB, SQS, IAM, CloudFormation, and more. I can spin up resources, break things, and tear them down without worrying about billing or rate limits.
 
 It also helps me build real muscle memory with the AWS CLI, so when I sit for the exam or eventually work with real AWS, the commands are second nature.
+
+---
 
 ## What It Runs
 
@@ -32,6 +44,8 @@ LocalStack 3.8 (Community Edition) — the free tier covers most of what I need 
 
 > The Pro version adds more services but the free tier is solid enough for SAA-C03 prep.
 
+---
+
 ## How It Runs
 
 LocalStack runs as an **LXC container** on Proxmox. Inside the container, LocalStack itself runs as a Docker container — so it's Docker inside LXC. I went with this approach to keep it isolated from everything else on the server.
@@ -43,6 +57,8 @@ LocalStack runs as an **LXC container** on Proxmox. Inside the container, LocalS
 | RAM | 1 GB |
 | Storage | SSD (`/mnt/essd`) |
 | LocalStack Version | 3.8 |
+
+---
 
 ## Setup
 
@@ -235,6 +251,8 @@ Then from your other machine, point the AWS CLI at the Tailscale IP:
 aws --endpoint-url=http://<tailscale-ip>:4566 s3 ls
 ```
 
+---
+
 ## Testing It Out
 
 Here's a quick test to make sure everything works — create an S3 bucket and upload a file:
@@ -282,6 +300,8 @@ awslocal cloudformation deploy \
     --stack-name my-stack
 ```
 
+---
+
 ## Useful Commands
 
 ```bash
@@ -311,11 +331,11 @@ docker stop localstack && docker rm localstack
 
 > **Note:** LocalStack is ephemeral — all resources (buckets, tables, queues) are wiped on restart. This is actually fine for cert prep since you practice creating everything from scratch each time.
 
-## Links
+---
+
+## References
 
 - [LocalStack Documentation](https://docs.localstack.cloud/)
 - [LocalStack GitHub](https://github.com/localstack/localstack)
 - [AWS CLI Command Reference](https://docs.aws.amazon.com/cli/latest/)
 - [LocalStack Coverage (which services are supported)](https://docs.localstack.cloud/references/coverage/)
-
-
