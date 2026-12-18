@@ -1,26 +1,38 @@
-# Nextcloud
+# Nextcloud on Proxmox (TurnKey LXC)
 
+![Debian](https://img.shields.io/badge/TurnKey-Debian_12-A81D33?logo=debian&logoColor=white)
+![Nextcloud](https://img.shields.io/badge/Nextcloud-cloud_storage-0082C9?logo=nextcloud&logoColor=white)
+![Proxmox](https://img.shields.io/badge/Proxmox-LXC-E57000?logo=proxmox&logoColor=white)
+![Tailscale](https://img.shields.io/badge/Tailscale-VPN-242424?logo=tailscale&logoColor=white)
+
+> **No longer running:** I removed Nextcloud and replaced it with [Immich](../Immich/), because Nextcloud was too heavy and runs on PHP. This guide stays here as documentation.
 
 ![Nextcloud Dash](images/nextcloud.png)
 
-
 My self-hosted cloud storage. Runs as a TurnKey LXC on Proxmox basically my own private Google Drive. All my files and photos stay on my hardware, nothing goes to a third party
 
+---
+
 ## Files
- 
+
 ```
-nextcloud/
+Nextcloud./
 ├── README.md            # this file — full setup walkthrough
 ├── config.yaml          # all container settings (deploy.sh reads from this)
 ├── deploy.sh            # automated deployment script (run on Proxmox host)
 └── images/
+    ├── README.md
+    ├── nextcloud.png
     └── proxmox-container.png
 ```
 
+---
 
 ## Why
 
 I wanted a way to sync files across my devices and auto-backup photos from my phone without relying on iCloud or Google. Nextcloud handles all of that, and since it's behind Tailscale, I can access it from anywhere without exposing anything to the internet.
+
+---
 
 ## How It Runs
 
@@ -35,10 +47,9 @@ LXC (Linux Containers) is a lightweight virtualization method built into Proxmox
 | RAM | 1 GB |
 | Storage | HDD (`/mnt/hdd1`) |
 
-
 ![Nextcloud container running on Proxmox](images/proxmox-container.png)
 
-
+---
 
 ## Setup
 
@@ -151,6 +162,8 @@ array (
 
 Installed the Nextcloud app on my phone, connected using the Tailscale IP, and turned on Auto Upload for my camera roll. Now every photo I take gets backed up to the server automatically — no iCloud needed.
 
+---
+
 ## Useful Commands
 
 ```bash
@@ -168,7 +181,9 @@ sudo -u www-data php /var/www/nextcloud/occ upgrade
 sudo -u www-data php /var/www/nextcloud/occ files:scan --all
 ```
 
-## Links
+---
+
+## References
 
 - [Nextcloud Admin Manual](https://docs.nextcloud.com/server/latest/admin_manual/)
 - [TurnKey Nextcloud](https://www.turnkeylinux.org/nextcloud)

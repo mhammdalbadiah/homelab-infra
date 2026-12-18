@@ -30,6 +30,16 @@ This guide uses **Podman instead of Docker**, **Nushell instead of Bash**, and r
 
 ---
 
+## Files
+
+```
+Uptime-Kuma/
+├── README.md               # this file, setup walkthrough
+└── uptime-kuma.container   # Quadlet unit (systemd runs the container from it)
+```
+
+---
+
 ## 1. Enable nesting on the Proxmox host
 
 Run this on the **Proxmox host**, not inside the container:
@@ -61,7 +71,7 @@ sudo dnf install -y podman vim; sudo mkdir -p /etc/containers/systemd
 
 ```nu
 git clone https://github.com/mhammdalbadiah/homelab-infra.git
-cd homelab-infra/uptime-kuma
+cd homelab-infra/Uptime-Kuma
 sudo cp uptime-kuma.container /etc/containers/systemd/
 ```
 

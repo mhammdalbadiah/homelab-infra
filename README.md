@@ -1,10 +1,45 @@
 # 🏠 Homelab Infrastructure
 
+![Proxmox](https://img.shields.io/badge/Proxmox_VE-9.2-E57000?logo=proxmox&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-k3s-FFC61C?logo=k3s&logoColor=black)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Podman](https://img.shields.io/badge/Podman-Quadlet-892CA0?logo=podman&logoColor=white)
+![Tailscale](https://img.shields.io/badge/Tailscale-VPN-242424?logo=tailscale&logoColor=white)
+![Raspberry Pi](https://img.shields.io/badge/Raspberry_Pi-5-A22846?logo=raspberrypi&logoColor=white)
+
 Production-grade self-hosted infrastructure running on bare-metal hardware in Riyadh, Saudi Arabia. Built for hands-on Cloud, DevOps, and Security engineering.
 
 ![Server Setup](images/Server-Setup.png)
 ![Inside the Case](images/Inside-Server-case.png)
 
+---
+
+## Contents
+
+- [Service guides](#service-guides)
+- [Architecture](#architecture)
+- [Hardware](#hardware)
+- [Services](#services)
+- [Storage Layout](#storage-layout)
+- [Network Topology](#network-topology)
+- [Resource Allocation](#resource-allocation)
+- [Tech Stack](#tech-stack)
+
+---
+
+## Service guides
+
+Every service has its own folder with a full setup walkthrough.
+
+| Service | Runs on | Runtime | Guide |
+|---|---|---|---|
+| Immich | Fedora 44 LXC | Docker Compose | [Immich/](Immich/) |
+| Uptime Kuma | Fedora 44 LXC | Podman + Quadlet | [Uptime-Kuma/](Uptime-Kuma/) |
+| Grafana + Prometheus | LXC (Debian) | Docker Compose | [Grafana/](Grafana/) |
+| LocalStack | Debian 12 LXC | Docker | [LocalStack/](LocalStack/) |
+| Nextcloud | TurnKey LXC | Apache + PHP | [Nextcloud./](Nextcloud./) |
+| GitLab CE | LXC (Debian) | Omnibus package | [Gitlab/](Gitlab/) |
+| BlackArch | VM 200 | Arch Linux + XFCE4 | [BlackArch/](BlackArch/) |
 
 ---
 
