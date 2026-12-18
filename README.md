@@ -164,6 +164,7 @@ Production-grade self-hosted infrastructure running on bare-metal hardware in Ri
 | Service | Purpose |
 |---------|---------|
 | Nextcloud | Private cloud storage |
+| [Immich](Immich/) | Self-hosted photo and video backup (replaced Nextcloud) |
 | LocalStack | AWS service simulation for certification prep |
 | MinIO | S3-compatible object storage |
 | PaperMC | Minecraft server (1.21.11) |
@@ -230,10 +231,11 @@ Tailscale (Remote Access):
 | Prometheus + Grafana | 1 | 1 GB | 10 GB | HDD |
 | Pi-hole | 1 | 256 MB | 2 GB | SSD 128GB |
 | Nextcloud (LXC) | 1 | 1 GB | — | HDD |
+| Immich (LXC) | 4 | 4 GB | — | HDD |
 | LocalStack (LXC) | 2 | 1 GB | 5 GB | SSD 128GB |
 | MinIO | 1 | 1 GB | 20 GB | HDD |
 | Nexus | 1 | 2 GB | 15 GB | HDD |
-| **Total** | **31** | **~26 GB** | **~195 GB** | |
+| **Total** | **35** | **~30 GB** | **~195 GB** | |
 
 ---
 
@@ -248,7 +250,7 @@ Monitoring        Prometheus · Grafana · Alertmanager · Uptime Kuma
 Security          BlackArch (penetration testing lab)
 Networking        Tailscale (remote access) · WireGuard · Pi-hole · Nginx Proxy Manager
 Cloud Sim         LocalStack (AWS)
-Storage           MinIO (S3-compatible) · Samba NAS · Nextcloud
+Storage           MinIO (S3-compatible) · Samba NAS · Nextcloud · Immich
 OS                Proxmox VE · Arch Linux · BlackArch · Debian · Ubuntu · Rocky Linux
 Languages         Bash · Python · Go
 ```
