@@ -1,0 +1,5 @@
+# real secrets and data never go to git
+.env
+postgres/
+library/
+cache/
