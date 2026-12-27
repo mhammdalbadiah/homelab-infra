@@ -1,0 +1,26 @@
+# Node Exporter: exposes the Fedora host's CPU, RAM, disk and network stats for Prometheus
+# Run with: sudo podman-compose up -d
+
+name: node-exporter
+
+# podman-compose: run plain containers like docker compose does (no Podman pod).
+# Needed for host networking, and keeps every stack managed the same way.
+x-podman:
+  in_pod: false
+
+services:
+  node-exporter:
+    container_name: node-exporter
+    image: quay.io/prometheus/node-exporter:latest
+    command:
+      - "--path.rootfs=/host"
+    # host network + host PID so it sees the real host, not the container
+    network_mode: host
+    pid: host
+    volumes:
+      # read-only view of the whole host. No :Z here (never relabel /),
+      # SELinux is turned off for this one container instead.
+      - /:/host:ro,rslave
+    security_opt:
+      - label=disable
+    restart: always

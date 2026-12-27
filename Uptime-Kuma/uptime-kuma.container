@@ -1,3 +1,9 @@
+# OPTIONAL: Quadlet version of the same service.
+# Use this OR docker-compose.yaml, never both (same name and port).
+# Install: sudo cp uptime-kuma.container /etc/containers/systemd/
+#          sudo systemctl daemon-reload
+#          sudo systemctl start uptime-kuma
+
 [Unit]
 Description=Uptime Kuma
 
@@ -5,7 +11,8 @@ Description=Uptime Kuma
 Image=docker.io/louislam/uptime-kuma:2
 ContainerName=uptime-kuma
 PublishPort=3001:3001
-Volume=uptime-kuma:/app/data
+Volume=uptime-kuma-data:/app/data
+Environment=TZ=Asia/Riyadh
 AutoUpdate=registry
 
 [Service]

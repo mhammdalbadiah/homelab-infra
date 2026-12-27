@@ -1,0 +1,30 @@
+# Prometheus: metrics collection for the homelab
+# Run with: sudo podman-compose up -d
+# Listens on 9091 because Cockpit already uses 9090 on this host.
+
+name: prometheus
+
+# podman-compose: run plain containers like docker compose does (no Podman pod).
+# Needed for host networking, and keeps every stack managed the same way.
+x-podman:
+  in_pod: false
+
+services:
+  prometheus:
+    container_name: prometheus
+    image: docker.io/prom/prometheus:latest
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+      - "--web.listen-address=:9091"
+      - "--web.enable-lifecycle"
+    # host network so it reaches Node Exporter on localhost:9100
+    network_mode: host
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
+      - prometheus-data:/prometheus
+    restart: always
+
+volumes:
+  prometheus-data:

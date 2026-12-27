@@ -1,22 +1,22 @@
-# Grafana + Prometheus on LXC (Docker Compose)
+# Grafana on Fedora Server 45 (Podman + podman-compose)
 
-![Debian](https://img.shields.io/badge/Debian-LXC-A81D33?logo=debian&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![Proxmox](https://img.shields.io/badge/Proxmox-LXC-E57000?logo=proxmox&logoColor=white)
-![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
+![Fedora](https://img.shields.io/badge/Fedora_Server-45-51A2DA?logo=fedora&logoColor=white)
+![Podman](https://img.shields.io/badge/Podman-podman--compose-892CA0?logo=podman&logoColor=white)
 ![Grafana](https://img.shields.io/badge/Grafana-dashboards-F46800?logo=grafana&logoColor=white)
 
-Monitoring stack for the homelab: Prometheus collects the metrics, Grafana turns them into dashboards. Both run as Docker containers inside one LXC, and Node Exporter on the Proxmox host exposes the host's stats.
+Dashboards for the homelab. Grafana reads the metrics that [Prometheus](../Prometheus/) collects from [Node Exporter](../Node-Exporter/).
 
-| Component | Choice |
+Before, Prometheus and Grafana shared one compose file in a Debian LXC. Now each one has its own folder, and the Prometheus data source is added automatically.
+
+| Item | Value |
 |---|---|
-| Host | Proxmox VE |
-| Container | LXC (Debian) |
-| Runtime | Docker + Docker Compose plugin |
-| Stack folder | `/opt/monitoring` |
-| Prometheus port | `9090` |
-| Grafana port | `3000` |
-| Host metrics | `prometheus-node-exporter` on the Proxmox host |
+| Host | Fedora Server 45, bare metal (`192.168.8.7`) |
+| Image | `docker.io/grafana/grafana:latest` |
+| Port | `3000` |
+| Web UI | `http://192.168.8.7:3000` |
+| Network | host network (reaches Prometheus on `localhost:9091`) |
+| Data | named volume `grafana_grafana-data` |
+| Login | from `.env` (`GF_SECURITY_ADMIN_USER` / `GF_SECURITY_ADMIN_PASSWORD`) |
 
 ---
 
@@ -24,122 +24,113 @@ Monitoring stack for the homelab: Prometheus collects the metrics, Grafana turns
 
 ```
 Grafana/
-├── README.md            # this file, setup walkthrough
-├── docker-compose.yml   # Prometheus + Grafana stack
-└── prometheus.yml       # Prometheus scrape config
+├── README.md                          # this file
+├── docker-compose.yaml                # Grafana on port 3000, host network
+├── example.env                        # admin login (copy to .env)
+├── .gitignore                         # keeps the real .env out of git
+└── provisioning/
+    └── datasources/
+        └── prometheus.yml             # Prometheus data source at localhost:9091
 ```
 
 ---
 
 ## Setup
 
-### 1. Create the container
+Do the [host setup](../host/) first, then start [Node-Exporter/](../Node-Exporter/) and [Prometheus/](../Prometheus/).
 
-Make a new CT in Proxmox, then start it.
-
-### 2. Update it
+### 1. Create the `.env`
 
 ```sh
-apt update && apt upgrade -y
-# no "sudo" because I'm already root
+cd /opt/homelab-infra/Grafana
+cp example.env .env
+vim .env
 ```
 
-### 3. Install the prerequisites
+Set `GF_SECURITY_ADMIN_PASSWORD` to a real password.
+
+> Grafana only reads the admin password on the **first** start. To change it later, use the web UI (Profile → Change password).
+
+### 2. Start it
 
 ```sh
-apt install -y curl apt-transport-https ca-certificates gnupg lsb-release
+sudo podman-compose up -d
+sudo podman-compose ps
 ```
 
-### 4. Add Docker's GPG key
+### 3. Open the port
 
 ```sh
-mkdir -p /etc/apt/keyrings && curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+sudo firewall-cmd --permanent --add-port=3000/tcp
+sudo firewall-cmd --reload
 ```
 
-### 5. Add Docker's repo
+### 4. Log in and add a dashboard
+
+1. Open `http://192.168.8.7:3000` and log in with the `.env` user
+2. **Connections → Data sources**: `Prometheus` is already there. Click **Test**
+3. **Dashboards → New → Import**, enter ID `1860` (Node Exporter Full), pick the Prometheus data source, **Import**
+
+---
+
+## Updating
 
 ```sh
-echo \
-  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/debian \
-  $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
-```
-
-### 6. Install Docker Engine and the Compose plugin
-
-```sh
-apt update
-apt install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
-```
-
-### 7. Verify Docker
-
-```sh
-docker compose version
-```
-
-### 8. Create the config folder
-
-```sh
-mkdir -p /opt/monitoring && cd /opt/monitoring
-```
-
-### 9. Add the 2 files
-
-Copy [`docker-compose.yml`](docker-compose.yml) and [`prometheus.yml`](prometheus.yml) from this folder into `/opt/monitoring`.
-
-| File | What it does |
-|---|---|
-| `docker-compose.yml` | Runs `prom/prometheus` on `9090` and `grafana/grafana` on `3000`, with named volumes for their data |
-| `prometheus.yml` | Scrapes every `15s`; the `prometheus` job scrapes `localhost:9090` |
-
-### 10. Launch the stack
-
-```sh
-docker compose up -d
-```
-
-### 11. Install Node Exporter on the Proxmox host
-
-Run this on the **Proxmox host**, not inside the container:
-
-```sh
-apt update && apt install -y prometheus-node-exporter
+cd /opt/homelab-infra/Grafana
+sudo podman-compose pull
+sudo podman-compose up -d
+sudo podman image prune -f
 ```
 
 ---
 
-## Open the web UIs
+## Backup
 
-| UI | Address |
-|---|---|
-| Prometheus | `http://<container-ip>:9090` |
-| Grafana | `http://<container-ip>:3000` |
+Dashboards, users and settings live in the named volume:
 
-> Grafana's login comes from `docker-compose.yml` (`GF_SECURITY_ADMIN_USER` / `GF_SECURITY_ADMIN_PASSWORD`). Change the password after the first login.
+```sh
+sudo mkdir -p /mnt/hdd1/backups
+cd /opt/homelab-infra/Grafana
+sudo podman-compose stop
+sudo podman volume export grafana_grafana-data --output /mnt/hdd1/backups/grafana.tar
+sudo podman-compose start
+```
+
+> Also keep a copy of `.env`.
 
 ---
 
 ## Useful commands
 
 ```sh
-# status of the stack
-docker compose ps
+# status
+sudo podman-compose ps
 
-# live logs
-docker compose logs -f
+# logs
+sudo podman logs -f grafana
 
-# restart everything
-docker compose restart
+# health check
+curl -s http://localhost:3000/api/health
 
-# pull newer images and recreate
-docker compose pull && docker compose up -d
+# reset the admin password
+sudo podman exec -it grafana grafana cli admin reset-admin-password <new-password>
 ```
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Data source test fails | Prometheus isn't running on `9091`: `cd ../Prometheus` then `sudo podman-compose up -d` |
+| `env file .env not found` | Copy `example.env` to `.env` first |
+| Login fails with the `.env` password | The password only applies on the first start. Reset it with the command above |
+| Can't open `:3000` from another device | `sudo firewall-cmd --permanent --add-port=3000/tcp` then `--reload` |
 
 ---
 
 ## References
 
-- [Prometheus documentation](https://prometheus.io/docs/)
 - [Grafana documentation](https://grafana.com/docs/grafana/latest/)
-- [Docker Engine on Debian](https://docs.docker.com/engine/install/debian/)
-- [Proxmox LXC documentation](https://pve.proxmox.com/wiki/Linux_Container)
+- [Grafana provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/)
+- [Node Exporter Full dashboard](https://grafana.com/grafana/dashboards/1860-node-exporter-full/)

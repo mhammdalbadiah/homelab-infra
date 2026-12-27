@@ -1,129 +1,154 @@
-# GitLab CE on Debian LXC
+# GitLab CE on Fedora Server 45 (Podman + podman-compose)
 
-![Debian](https://img.shields.io/badge/Debian-LXC-A81D33?logo=debian&logoColor=white)
+![Fedora](https://img.shields.io/badge/Fedora_Server-45-51A2DA?logo=fedora&logoColor=white)
+![Podman](https://img.shields.io/badge/Podman-podman--compose-892CA0?logo=podman&logoColor=white)
 ![GitLab](https://img.shields.io/badge/GitLab-CE-FC6D26?logo=gitlab&logoColor=white)
-![Proxmox](https://img.shields.io/badge/Proxmox-LXC-E57000?logo=proxmox&logoColor=white)
-![Tailscale](https://img.shields.io/badge/Tailscale-VPN-242424?logo=tailscale&logoColor=white)
+![Tailscale](https://img.shields.io/badge/Tailscale-subnet_router-242424?logo=tailscale&logoColor=white)
 
-Self-hosted GitLab Community Edition running in an LXC container on Proxmox, reachable over Tailscale.
+Self-hosted GitLab Community Edition: Git repos, CI/CD pipelines and a container registry on my own hardware. Good for practicing CI/CD the way companies run it.
 
-Based on the official guide: [GitLab install on Debian (Community Edition)](https://docs.gitlab.com/install/package/debian/?tab=Community%20Edition)
+On Proxmox this was the Omnibus `gitlab-ce` apt package in a Debian LXC. Now it's the official GitLab container (same Omnibus inside), so there's no OS to maintain for it.
 
-| Component | Choice |
+| Item | Value |
 |---|---|
-| Host | Proxmox VE |
-| Container | LXC (Debian) |
-| Install method | Official `gitlab-ce` package |
-| Editor | Vim |
-| Remote access | Tailscale |
+| Host | Fedora Server 45, bare metal (`192.168.8.7`) |
+| Image | `docker.io/gitlab/gitlab-ce` |
+| Web UI | `http://192.168.8.7:8929` |
+| Git over SSH | port `2424` (the host's own SSH keeps `22`) |
+| Data | `/srv/gitlab/{config,logs,data}` on the internal SSD |
+| RAM | 4 GB minimum, more is better |
+
+> Based on the official guide: [Install GitLab in a Docker container](https://docs.gitlab.com/install/docker/installation/). It's written for Docker Compose, and the same file works with podman-compose.
+
+---
+
+## Files
+
+```
+Gitlab/
+├── README.md             # this file
+├── docker-compose.yaml   # GitLab CE, web on 8929, SSH on 2424
+├── example.env           # version, address, first root password (copy to .env)
+└── .gitignore            # keeps the real .env out of git
+```
 
 ---
 
 ## Setup
 
-### 1. Install curl
+Do the [host setup](../host/) first.
+
+### 1. Make the data folders
 
 ```sh
-apt update && apt install -y curl
+sudo mkdir -p /srv/gitlab/config
+sudo mkdir -p /srv/gitlab/logs
+sudo mkdir -p /srv/gitlab/data
 ```
 
-### 2. Install sudo
+### 2. Create the `.env`
 
 ```sh
-apt update && apt install -y sudo
+cd /opt/homelab-infra/Gitlab
+cp example.env .env
+vim .env
 ```
 
-### 3. Create a new user
+| Variable | What I set | Why |
+|---|---|---|
+| `GITLAB_VERSION` | `latest` | Or pin a tag to control upgrades |
+| `GITLAB_HOSTNAME` | `gitlab.homelab` | Container hostname |
+| `GITLAB_HOST_IP` | `192.168.8.7` | Used in clone links and `external_url` |
+| `GITLAB_ROOT_PASSWORD` | random | First `root` login. Only read on the very first start |
+
+### 3. Start it
 
 ```sh
-adduser --allow-bad-names <username>
+sudo podman-compose up -d
+sudo podman logs -f gitlab
 ```
 
-### 4. Add the user to the sudo group
+The first start takes **5-10 minutes** (it configures everything inside). Wait until `sudo podman-compose ps` shows `healthy`.
+
+### 4. Open the ports
 
 ```sh
-usermod -aG sudo <username>
-groups <username>
+sudo firewall-cmd --permanent --add-port=8929/tcp
+sudo firewall-cmd --permanent --add-port=2424/tcp
+sudo firewall-cmd --reload
 ```
 
-Then exit the root user and log in with the new user.
+### 5. First login
 
-### 5. Install GitLab
+Open `http://192.168.8.7:8929` and log in as `root` with `GITLAB_ROOT_PASSWORD`.
+
+If you didn't set it, GitLab made one (valid for 24 hours):
 
 ```sh
-curl --location "https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.deb.sh" | sudo bash
-sudo EXTERNAL_URL="http://<your-ip>" apt install -y gitlab-ce
+sudo podman exec -it gitlab grep 'Password:' /etc/gitlab/initial_root_password
 ```
 
-### 6. Install Vim (because why not ?)
+Then: **Admin → Settings → General → Sign-up restrictions**, turn off sign-ups.
+
+### 6. Clone over SSH
+
+Add your SSH key in **Preferences → SSH Keys**, then:
 
 ```sh
-sudo apt install vim
-```
-
-### 7. Fix the config if something goes wrong
-
-```sh
-sudo vim /etc/gitlab/gitlab.rb
-```
-
-| Find | Change to |
-|---|---|
-| `external_url 'GENERATED_EXTERNAL_URL'` | `external_url 'https://<your-ip>/'` |
-| `# postgresql['enable'] = true` | `postgresql['enable'] = true` (remove the `#`) |
-
-> To save and exit Vim: press `Esc`, then type `:wq`.
-
-### 8. Apply the new config
-
-```sh
-sudo gitlab-ctl reconfigure
-```
-
-### 9. Check the status
-
-```sh
-sudo gitlab-ctl status
-```
-
-If some services aren't running, restart them:
-
-```sh
-sudo gitlab-ctl restart
+git clone ssh://git@192.168.8.7:2424/<user>/<repo>.git
 ```
 
 ---
 
-## Tailscale
+## Changing the config
 
-### 1. Install it
+Everything that was in `/etc/gitlab/gitlab.rb` on the LXC is now in `GITLAB_OMNIBUS_CONFIG` in the compose file. Edit it, then recreate the container:
 
 ```sh
-curl -fsSL https://tailscale.com/install.sh | sh
+sudo podman-compose up -d
 ```
 
-### 2. If it fails, give the CT the TUN device
-
-On the **Proxmox host**, open the container's config:
+You can still edit `/srv/gitlab/config/gitlab.rb` directly and apply it:
 
 ```sh
-vim /etc/pve/lxc/101.conf
+sudo podman exec -it gitlab gitlab-ctl reconfigure
 ```
 
-Add these lines at the bottom:
+> `GITLAB_OMNIBUS_CONFIG` wins over `gitlab.rb` for the same setting, so keep each setting in one place.
+
+---
+
+## Updating
+
+Back up first. Then:
 
 ```sh
-lxc.cgroup2.devices.allow: c 10:200 rwm
-lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
+cd /opt/homelab-infra/Gitlab
+sudo podman-compose pull
+sudo podman-compose up -d
+sudo podman logs -f gitlab
 ```
 
-### 3. Start Tailscale
+> Don't jump several major versions at once. GitLab has required upgrade stops, see the [upgrade path tool](https://gitlab-com.gitlab.io/support/toolbox/upgrade-path/).
 
-Back inside the CT:
+---
+
+## Backup
 
 ```sh
-sudo systemctl restart tailscaled
-sudo tailscale up
+# app data (repos, issues, CI, users)
+sudo podman exec -t gitlab gitlab-backup create
+
+# the backup lands in /srv/gitlab/data/backups/ on the host
+sudo ls /srv/gitlab/data/backups/
+```
+
+Also copy these two files, because the backup doesn't include them and you can't restore without them:
+
+```sh
+sudo mkdir -p /mnt/hdd1/backups/gitlab
+sudo cp /srv/gitlab/config/gitlab.rb /mnt/hdd1/backups/gitlab/
+sudo cp /srv/gitlab/config/gitlab-secrets.json /mnt/hdd1/backups/gitlab/
 ```
 
 ---
@@ -131,20 +156,36 @@ sudo tailscale up
 ## Useful commands
 
 ```sh
-# status of all GitLab services
-sudo gitlab-ctl status
+# status of all GitLab services inside the container
+sudo podman exec -it gitlab gitlab-ctl status
 
-# restart everything
-sudo gitlab-ctl restart
+# restart everything inside
+sudo podman exec -it gitlab gitlab-ctl restart
 
-# re-apply /etc/gitlab/gitlab.rb after editing it
-sudo gitlab-ctl reconfigure
+# health check
+curl -s http://localhost:8929/-/health
+
+# RAM usage
+sudo podman stats --no-stream gitlab
 ```
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `502` page right after starting | Still booting. Wait and watch `sudo podman logs -f gitlab` |
+| `permission denied` on `/srv/gitlab/...` | SELinux label. Keep the `:Z` on the three mounts |
+| Clone links show the wrong address | Fix `GITLAB_HOST_IP` in `.env`, then `sudo podman-compose up -d` |
+| SSH clone hangs | Port `2424` isn't open, or you used `22`. Use `ssh://git@192.168.8.7:2424/...` |
+| Box gets slow | GitLab wants 4 GB+. Check `sudo podman stats --no-stream` |
 
 ---
 
 ## References
 
-- [GitLab install on Debian](https://docs.gitlab.com/install/package/debian/?tab=Community%20Edition)
-- [Tailscale in LXC containers](https://tailscale.com/docs/features/containers/lxc/lxc-unprivileged)
-- [Proxmox LXC documentation](https://pve.proxmox.com/wiki/Linux_Container)
+- [GitLab in a Docker container](https://docs.gitlab.com/install/docker/installation/)
+- [Configure GitLab in Docker](https://docs.gitlab.com/install/docker/configuration/)
+- [Back up GitLab in Docker](https://docs.gitlab.com/install/docker/backup/)
+- [GitLab upgrade path](https://gitlab-com.gitlab.io/support/toolbox/upgrade-path/)

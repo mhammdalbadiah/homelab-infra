@@ -1,32 +1,22 @@
-# Uptime Kuma on Fedora 44 LXC (Podman + Quadlet)
+# Uptime Kuma on Fedora Server 45 (Podman + podman-compose)
 
-![Fedora](https://img.shields.io/badge/Fedora-44-51A2DA?logo=fedora&logoColor=white)
-![Podman](https://img.shields.io/badge/Podman-Quadlet-892CA0?logo=podman&logoColor=white)
-![Proxmox](https://img.shields.io/badge/Proxmox-LXC-E57000?logo=proxmox&logoColor=white)
+![Fedora](https://img.shields.io/badge/Fedora_Server-45-51A2DA?logo=fedora&logoColor=white)
+![Podman](https://img.shields.io/badge/Podman-podman--compose-892CA0?logo=podman&logoColor=white)
 ![Shell](https://img.shields.io/badge/Shell-Nushell-3AA675)
 ![Uptime Kuma](https://img.shields.io/badge/Uptime%20Kuma-v2-5CDD8B?logo=uptimekuma&logoColor=white)
 
-Self-hosted uptime monitoring for my homelab servers and services.
+Self-hosted uptime monitoring for my homelab servers and services. It checks everything every minute and tells me when something goes down.
 
-This guide uses **Podman instead of Docker**, **Nushell instead of Bash**, and runs on **Fedora 44**, inside an unprivileged **LXC container on Proxmox**.
-
-| Component | Choice |
+| Item | Value |
 |---|---|
-| Host | Proxmox VE |
-| Container | Unprivileged LXC, Fedora 44 |
-| Runtime | Podman (rootful) + Quadlet (systemd) |
-| Shell | Nushell |
-| Editor | Vim |
-| Database | SQLite |
+| Host | Fedora Server 45, bare metal (`192.168.8.7`) |
+| Runtime | Podman (rootful) + podman-compose |
+| Image | `docker.io/louislam/uptime-kuma:2` |
 | Port | `3001` |
+| Database | SQLite |
+| Data | named volume `uptime-kuma_uptime-kuma-data` |
 
----
-
-> ⚠️ **Rootless Podman does NOT work inside an unprivileged LXC container.**
->
-> It fails with `newuidmap: write to uid_map failed: Operation not permitted`, because the LXC only has 65,536 UIDs and rootless Podman needs an extra range outside of it.
->
-> So this guide runs Uptime Kuma as a **system service with `sudo`** (rootful Podman). The LXC container itself is the isolation layer.
+> On Proxmox this ran in an unprivileged Fedora LXC, where rootless Podman broke (`newuidmap: write to uid_map failed`). On bare metal that problem is gone. It still runs rootful with `sudo`, like every other service here, so all containers are managed the same way.
 
 ---
 
@@ -34,73 +24,65 @@ This guide uses **Podman instead of Docker**, **Nushell instead of Bash**, and r
 
 ```
 Uptime-Kuma/
-├── README.md               # this file, setup walkthrough
-└── uptime-kuma.container   # Quadlet unit (systemd runs the container from it)
+├── README.md               # this file
+├── docker-compose.yaml     # the default way to run it
+└── uptime-kuma.container   # optional Quadlet (systemd) version, same container
 ```
 
 ---
 
-## 1. Enable nesting on the Proxmox host
+## Setup
 
-Run this on the **Proxmox host**, not inside the container:
+Do the [host setup](../host/) first.
 
-```bash
-pct set <CTID> --features nesting=1,keyctl=1
-pct reboot <CTID>
+### 1. Start it
+
+```sh
+cd /opt/homelab-infra/Uptime-Kuma
+sudo podman-compose up -d
+sudo podman-compose ps
 ```
 
-## 2. Check that you are inside the LXC
+### 2. Open the port
 
-```nu
-systemd-detect-virt
-# should print: lxc
+```sh
+sudo firewall-cmd --permanent --add-port=3001/tcp
+sudo firewall-cmd --reload
 ```
 
-## 3. Install Podman and Vim, then create the Quadlet folder
+### 3. First login
 
-```nu
-sudo dnf install -y podman vim; sudo mkdir -p /etc/containers/systemd
-```
+Open `http://192.168.8.7:3001`, then:
 
-> `-p` works here because `sudo` runs the regular GNU `mkdir`.
-> Without `sudo`, Nushell's built-in `mkdir` does not accept `-p` (it creates parent folders automatically).
+1. Pick **SQLite** for the database (lightest option, perfect for a homelab)
+2. Create the admin account
+3. Enable 2FA: Settings → Security
 
-## 4. Create the Quadlet file
+### 4. Monitors to add
 
-**Option A: copy it from this folder**
+| Monitor | Type | Target |
+|---|---|---|
+| Fedora host (Cockpit) | HTTP(s) | `https://192.168.8.7:9090` (ignore TLS errors) |
+| Immich | HTTP | `http://192.168.8.7:2283` |
+| Prometheus | HTTP | `http://192.168.8.7:9091/-/healthy` |
+| Grafana | HTTP | `http://192.168.8.7:3000/api/health` |
+| LocalStack | HTTP | `http://192.168.8.7:4566/_localstack/health` |
+| GitLab | HTTP | `http://192.168.8.7:8929/-/health` |
+| Raspberry Pi | Ping | the Pi's LAN IP |
 
-```nu
-git clone https://github.com/mhammdalbadiah/homelab-infra.git
-cd homelab-infra/Uptime-Kuma
+---
+
+## Optional: run it as a Quadlet instead
+
+Quadlet is how RHEL wants containers managed: systemd owns the container directly. Use it **instead of** compose, not together.
+
+```sh
+cd /opt/homelab-infra/Uptime-Kuma
+sudo podman-compose down
 sudo cp uptime-kuma.container /etc/containers/systemd/
-```
-
-**Option B: write it with Vim (watch out !)**
-
-```nu
-sudo vim /etc/containers/systemd/uptime-kuma.container
-```
-
-1. Press `i` to start typing
-2. Paste the content below (if the indentation breaks, press `Esc`, type `:set paste`, then press `i` again)
-3. Press `Esc`, then type `:wq` to save and exit
-
-```ini
-[Unit]
-Description=Uptime Kuma
-
-[Container]
-Image=docker.io/louislam/uptime-kuma:2
-ContainerName=uptime-kuma
-PublishPort=3001:3001
-Volume=uptime-kuma:/app/data
-AutoUpdate=registry
-
-[Service]
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
+sudo systemctl daemon-reload
+sudo systemctl start uptime-kuma
+sudo systemctl status uptime-kuma --no-pager
 ```
 
 | Key | What it does |
@@ -111,85 +93,64 @@ WantedBy=multi-user.target
 | `Volume` | Named volume that stores the database and settings |
 | `AutoUpdate=registry` | Allows `podman-auto-update` to pull new images |
 | `Restart=always` | systemd restarts the container if it crashes |
-| `WantedBy=multi-user.target` | Starts the service at boot (system service, not `default.target`) |
+| `WantedBy=multi-user.target` | Starts the service at boot |
 
-## 5. Check that the file saved
+Turn on automatic updates (Quadlet version only):
 
-```nu
-open --raw /etc/containers/systemd/uptime-kuma.container
-```
-
-## 6. Load and start it
-
-```nu
-sudo systemctl daemon-reload
-sudo systemctl start uptime-kuma
-sudo systemctl status uptime-kuma --no-pager
-```
-
-> The first start pulls the image, so give it a minute.
-> You should see `active (running)` and `Waiting for user action...` in the logs.
-
-**No linger or `systemctl enable` needed.** It's a system service, so it survives reboots and logouts, and the `[Install]` section handles starting at boot.
-
-## 7. Open the web UI
-
-Get the container's IP:
-
-```nu
-ip -br a
-```
-
-Use the `eth0` address (ignore `10.88.0.x`, that's Podman's internal network).
-
-Open `http://<container-ip>:3001`, then:
-
-1. Pick **SQLite** for the database (lightest option, perfect for a homelab)
-2. Create the admin account
-3. Enable 2FA: Settings -> Security
-
-> Give the container a static IP in Proxmox (Container -> Network -> eth0) or a DHCP reservation on your router, so the address never changes.
-
-## 8. Enable automatic updates
-
-```nu
+```sh
 sudo systemctl enable --now podman-auto-update.timer
 ```
+
+> The Quadlet makes a volume named `uptime-kuma-data`, while compose names it `uptime-kuma_uptime-kuma-data`. Switching between them starts with an empty database unless you copy the data over (see Backup).
+
+---
+
+## Updating
+
+```sh
+cd /opt/homelab-infra/Uptime-Kuma
+sudo podman-compose pull
+sudo podman-compose up -d
+sudo podman image prune -f
+```
+
+---
+
+## Backup
+
+```sh
+sudo mkdir -p /mnt/hdd1/backups
+cd /opt/homelab-infra/Uptime-Kuma
+sudo podman-compose stop
+sudo podman volume export uptime-kuma_uptime-kuma-data --output /mnt/hdd1/backups/uptime-kuma.tar
+sudo podman-compose start
+```
+
+Restore into an empty volume:
+
+```sh
+sudo podman volume import uptime-kuma_uptime-kuma-data /mnt/hdd1/backups/uptime-kuma.tar
+```
+
+> Keep the data on local storage. Uptime Kuma does not support NFS for its data directory.
 
 ---
 
 ## Useful commands
 
-```nu
+```sh
 # status
-sudo systemctl status uptime-kuma --no-pager
+sudo podman-compose ps
 
 # live logs
-sudo journalctl -u uptime-kuma -f
+sudo podman logs -f uptime-kuma
 
 # restart
-sudo systemctl restart uptime-kuma
+sudo podman-compose restart
 
-# real memory usage of the container
-sudo podman stats --no-stream
-
-# check the Quadlet file for typos
-/usr/libexec/podman/quadlet -dryrun
+# real memory usage
+sudo podman stats --no-stream uptime-kuma
 ```
-
-## Backup
-
-Easiest: schedule a Proxmox backup of the whole LXC (Datacenter -> Backup -> Add).
-
-Or export just the data volume:
-
-```nu
-sudo systemctl stop uptime-kuma
-sudo podman volume export uptime-kuma --output uptime-kuma-backup.tar
-sudo systemctl start uptime-kuma
-```
-
-> Keep the data on local storage. Uptime Kuma does not support NFS for its data directory.
 
 ---
 
@@ -197,14 +158,12 @@ sudo systemctl start uptime-kuma
 
 | Problem | Fix |
 |---|---|
-| `newuidmap: write to uid_map failed` | Rootless Podman can't run in an unprivileged LXC. Use `/etc/containers/systemd/` + `sudo systemctl` |
-| `$DBUS_SESSION_BUS_ADDRESS and $XDG_RUNTIME_DIR not defined` | Happens with `systemctl --user` in an LXC console. Not needed with this setup. Never mix `sudo` with `--user` |
-| `Unit uptime-kuma.service not found` | Typo in the Quadlet file. Run `/usr/libexec/podman/quadlet -dryrun`, fix it, then `sudo systemctl daemon-reload` |
-| Permission or mount errors on start | Nesting is off. Run the `pct set` command from step 1 on the Proxmox host |
+| Can't open `:3001` from another device | `sudo firewall-cmd --permanent --add-port=3001/tcp` then `--reload` |
+| Port 3001 already in use | The Quadlet and compose versions are both running. Stop one |
+| `Unit uptime-kuma.service not found` (Quadlet) | Typo in the file. Run `/usr/libexec/podman/quadlet -dryrun`, fix it, then `sudo systemctl daemon-reload` |
+| Container gone after reboot | `sudo systemctl enable --now podman-restart.service` |
 | `The mkdir command doesn't have flag -p` | Nushell's `mkdir` creates parents by itself. Use `mkdir dir` or `^mkdir -p dir` |
-| Command waits with `:::` after a trailing `\` | `\` doesn't chain commands in Nushell. Use `;` instead |
 | `log file:` prompt in the status output | You pressed `s` inside the pager. Press `Esc` then `q`, or use `--no-pager` |
-| Status shows ~1.7G memory | That's file cache from pulling the image. Check real usage with `sudo podman stats --no-stream` |
 
 ## Nushell vs Bash cheat sheet
 
@@ -221,5 +180,5 @@ sudo systemctl start uptime-kuma
 ## References
 
 - [Uptime Kuma](https://github.com/louislam/uptime-kuma)
+- [podman-compose](https://github.com/containers/podman-compose)
 - [Podman Quadlet documentation](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html)
-- [Proxmox LXC documentation](https://pve.proxmox.com/wiki/Linux_Container)

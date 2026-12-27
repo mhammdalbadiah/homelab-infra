@@ -5,7 +5,7 @@
 ![Proxmox](https://img.shields.io/badge/Proxmox-LXC-E57000?logo=proxmox&logoColor=white)
 ![Tailscale](https://img.shields.io/badge/Tailscale-VPN-242424?logo=tailscale&logoColor=white)
 
-> **No longer running:** I removed Nextcloud and replaced it with [Immich](../Immich/), because Nextcloud was too heavy and runs on PHP. This guide stays here as documentation.
+> **No longer running:** I removed Nextcloud and replaced it with [Immich](../../Immich/), because Nextcloud was too heavy and runs on PHP. It also only ran on Proxmox, which this lab no longer uses. This guide stays here as documentation.
 
 ![Nextcloud Dash](images/nextcloud.png)
 
@@ -16,7 +16,7 @@ My self-hosted cloud storage. Runs as a TurnKey LXC on Proxmox basically my own 
 ## Files
 
 ```
-Nextcloud./
+Nextcloud/
 ├── README.md            # this file — full setup walkthrough
 ├── config.yaml          # all container settings (deploy.sh reads from this)
 ├── deploy.sh            # automated deployment script (run on Proxmox host)
