@@ -1,0 +1,24 @@
+# Prometheus scrape config for the Fedora homelab host
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Prometheus itself (moved to 9091, Cockpit owns 9090 on this host)
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9091"]
+
+  # the Fedora host, via Node-Exporter/ (host network, port 9100)
+  - job_name: "fedora-host"
+    static_configs:
+      - targets: ["localhost:9100"]
+        labels:
+          instance: "homelab-fedora"
+
+  # Raspberry Pi 5: uncomment once node_exporter runs on the Pi
+  # - job_name: "raspberry-pi"
+  #   static_configs:
+  #     - targets: ["<pi-lan-ip>:9100"]
+  #       labels:
+  #         instance: "raspberry-pi-5"

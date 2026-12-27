@@ -1,0 +1,25 @@
+# Uptime Kuma: uptime monitoring for the homelab
+# Run with: sudo podman-compose up -d
+
+name: uptime-kuma
+
+# podman-compose: run plain containers like docker compose does (no Podman pod).
+# Needed for host networking, and keeps every stack managed the same way.
+x-podman:
+  in_pod: false
+
+services:
+  uptime-kuma:
+    container_name: uptime-kuma
+    image: docker.io/louislam/uptime-kuma:2
+    ports:
+      - "3001:3001"
+    volumes:
+      # named volume: SQLite database + settings (local disk only, no NFS)
+      - uptime-kuma-data:/app/data
+    environment:
+      TZ: Asia/Riyadh
+    restart: always
+
+volumes:
+  uptime-kuma-data:

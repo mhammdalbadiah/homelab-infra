@@ -1,0 +1,33 @@
+# GitLab CE: self-hosted Git, CI/CD and container registry
+# Run with: sudo podman-compose up -d
+# Needs a .env next to this file (copy example.env).
+# Heavy: give it at least 4 GB of RAM. First start takes several minutes.
+
+name: gitlab
+
+# podman-compose: run plain containers like docker compose does (no Podman pod).
+# Needed for host networking, and keeps every stack managed the same way.
+x-podman:
+  in_pod: false
+
+services:
+  gitlab:
+    container_name: gitlab
+    image: docker.io/gitlab/gitlab-ce:${GITLAB_VERSION:-latest}
+    hostname: ${GITLAB_HOSTNAME:-gitlab.homelab}
+    env_file:
+      - .env
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url "http://${GITLAB_HOST_IP:-192.168.8.7}:8929"
+        gitlab_rails['gitlab_shell_ssh_port'] = 2424
+        gitlab_rails['time_zone'] = 'Asia/Riyadh'
+    ports:
+      - "8929:8929"   # web UI (port matches external_url)
+      - "2424:22"     # Git over SSH (host's own SSH keeps port 22)
+    volumes:
+      - /srv/gitlab/config:/etc/gitlab:Z
+      - /srv/gitlab/logs:/var/log/gitlab:Z
+      - /srv/gitlab/data:/var/opt/gitlab:Z
+    shm_size: 256m
+    restart: always

@@ -1,0 +1,2 @@
+# real secrets never go to git
+.env

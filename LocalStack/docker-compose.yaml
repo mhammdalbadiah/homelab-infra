@@ -1,0 +1,35 @@
+# LocalStack: local AWS cloud emulator for cert practice
+# Run with: sudo podman-compose up -d
+# Needs:  sudo systemctl enable --now podman.socket   (Lambda runs functions as containers)
+#         a .env next to this file (copy example.env)
+
+name: localstack
+
+# podman-compose: run plain containers like docker compose does (no Podman pod).
+# Needed for host networking, and keeps every stack managed the same way.
+x-podman:
+  in_pod: false
+
+services:
+  localstack:
+    container_name: localstack
+    image: docker.io/localstack/localstack:${LOCALSTACK_VERSION:-3.8}
+    ports:
+      - "4566:4566"            # main endpoint (all services)
+      - "4510-4559:4510-4559"  # external service port range
+    env_file:
+      - .env
+    environment:
+      DOCKER_HOST: unix:///var/run/docker.sock
+    volumes:
+      # LocalStack state and cache
+      - localstack-data:/var/lib/localstack
+      # Podman's Docker-compatible API socket, so Lambda can start containers
+      - /run/podman/podman.sock:/var/run/docker.sock
+    security_opt:
+      # SELinux blocks containers from using the Podman socket; off for this container only
+      - label=disable
+    restart: always
+
+volumes:
+  localstack-data:

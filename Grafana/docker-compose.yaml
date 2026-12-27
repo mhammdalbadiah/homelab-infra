@@ -1,0 +1,29 @@
+# Grafana: dashboards on top of Prometheus
+# Run with: sudo podman-compose up -d
+# Needs a .env next to this file (copy example.env).
+
+name: grafana
+
+# podman-compose: run plain containers like docker compose does (no Podman pod).
+# Needed for host networking, and keeps every stack managed the same way.
+x-podman:
+  in_pod: false
+
+services:
+  grafana:
+    container_name: grafana
+    image: docker.io/grafana/grafana:latest
+    # host network so it reaches Prometheus on localhost:9091
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      GF_SERVER_HTTP_PORT: "3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      # adds the Prometheus data source automatically on first start
+      - ./provisioning:/etc/grafana/provisioning:ro,Z
+    restart: always
+
+volumes:
+  grafana-data:
